@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { startServer } from './helpers.js';
-import { isbn13 } from '../server/books.js';
+import { isbn13, readDate } from '../server/books.js';
 
 const LOTR = '9780261103573';
 const UNKNOWN = '9780306406157';
@@ -69,6 +69,32 @@ test('scan, duplicate, lend, sticker and delete', async () => {
   await json('/api/books/BK-0003', { method: 'DELETE' });
   assert.equal((await post({ title: 'Next' })).body.book.id, 'BK-0004');
   assert.equal((await patch('BK-0003', { title: 'x' })).status, 404);
+});
+
+test('read dates can be a day, a month or a year', () => {
+  const on = (v) => readDate(v, '2026-12-26');
+  assert.equal(on('5/1/2019'), '2019-01-05');
+  assert.equal(on('2019-01-05'), '2019-01-05');
+  assert.equal(on('1/2019'), '2019-01');
+  assert.equal(on('2019'), '2019');
+  assert.equal(on('26/12/2026'), '2026-12-26'); // today
+  assert.equal(on(' '), '');
+  for (const bad of ['31/2/2019', '13/2019', '27/12/2026', '2027', '1019', '19', 'last summer']) assert.equal(on(bad), null, bad);
+});
+
+test('owner, readers and notes', async () => {
+  const { body: { book } } = await post({ title: 'Matilda', owner: ' Ann ', notes: 'Signed\ncopy', reads: [{ by: 'Ann', on: '2019' }, { by: 'Bob' }] });
+  assert.equal(book.owner, 'Ann');
+  assert.equal(book.notes, 'Signed\ncopy');
+  assert.deepEqual(book.reads, [{ by: 'Ann', on: '2019' }, { by: 'Bob', on: '' }]);
+
+  const patch = (body) => json(`/api/books/${book.id}`, { method: 'PATCH', body });
+  assert.deepEqual((await patch({ shelf: 'Top' })).body.book.reads, book.reads); // other edits keep them
+  for (const bad of [{ reads: [{ by: '', on: '2019' }] }, { reads: [{ by: 'Ann', on: 'soon' }] }, { reads: [null] }, { reads: 'Ann' }, { notes: 'x'.repeat(5001) }]) {
+    assert.equal((await patch(bad)).status, 400);
+  }
+  assert.deepEqual((await all()).find((b) => b.id === book.id).reads, book.reads);
+  assert.deepEqual((await patch({ reads: [] })).body.book.reads, []);
 });
 
 test('digital books have a link and no sticker', async () => {

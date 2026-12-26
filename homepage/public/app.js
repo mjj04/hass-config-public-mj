@@ -82,8 +82,9 @@ function makeFmt() {
 }
 
 // Modal dialog. `body` is a Node; actions are { label, primary, danger,
-// onClick } and the dialog closes unless onClick returns false.
-function dialog({ title, body, actions = [{ label: 'Close' }] }) {
+// onClick } and the dialog closes unless onClick returns false. `sticky`
+// stops a tap outside from closing it and losing what was typed.
+function dialog({ title, body, actions = [{ label: 'Close' }], sticky = false }) {
   const dlg = h('dialog', {},
     title && h('h3', {}, title),
     body,
@@ -101,7 +102,7 @@ function dialog({ title, body, actions = [{ label: 'Close' }] }) {
       },
     }, a.label))));
   dlg.addEventListener('close', () => dlg.remove());
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg && !sticky) dlg.close(); });
   document.body.append(dlg);
   dlg.showModal();
   return dlg;

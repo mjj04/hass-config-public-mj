@@ -76,7 +76,9 @@ An inventory of your physical books, ebooks and audiobooks. The defaults include
       - { type: books, title: Books, w: 12, h: 8, label: { w: 50, h: 30, code: both } }
 ```
 
-**Adding books.** Pick the room and shelf, tap the search box, and scan the barcode on the back of each book with a USB or Bluetooth scanner (one that types the number and presses Enter). Title, author and cover come from [Open Library](https://openlibrary.org), which is sent only the ISBN. You can keep scanning while it looks them up. If it doesn't know a book, or you already own it, a note appears above the list for you to deal with later. **+** adds a book by hand.
+**Adding books.** Pick the owner, room and shelf, tap the search box, and scan the barcode on the back of each book with a USB or Bluetooth scanner (one that types the number and presses Enter). Title, author and cover come from [Open Library](https://openlibrary.org), which is sent only the ISBN. You can keep scanning while it looks them up. If it doesn't know a book, or you already own it, a note appears above the list for you to deal with later. **+** adds a book by hand.
+
+**Owners, readers and notes.** Open a book to set who it belongs to, add everyone who has read it and when, and write notes. A read date can be a day (`25/12/2019`), a month (`12/2019`), just a year, or blank if nobody remembers. Add the same person again when they re-read it. Names are suggested as you type, from `people:` and from books already saved. The filter lists the books that belong to someone, and those they have or haven't read. Search covers owners, readers and notes, and the CSV includes them.
 
 **IDs.** Each copy gets a permanent ID: `BK-0001` for physical books, `EB-` for ebooks, `AB-` for audiobooks. A deleted book's number is never reused. Digital books have a link (to Calibre-Web, for example) instead of a shelf.
 

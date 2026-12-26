@@ -5,6 +5,7 @@
 
 import bwip from 'bwip-js';
 import { resolveRoom } from '../lib/config.js';
+import { dayKey } from '../lib/time.js';
 
 const KEY = 'books';
 const PREFIX = { physical: 'BK', ebook: 'EB', audiobook: 'AB' };
@@ -25,6 +26,20 @@ export function isbn13(value) {
 }
 const weigh = (digits) => [...digits].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0);
 
+// When a book was read, to ISO: 25/12/2019, 12/2019 or just 2019 (old reads are
+// rarely remembered to the day). '' if blank, null if it isn't a past date.
+export function readDate(value, today) {
+  const s = String(value ?? '').trim();
+  if (!s) return '';
+  const uk = /^(?:(?:(\d{1,2})[/.-])?(\d{1,2})[/.-])?(\d{4})$/.exec(s);
+  const [y, m, d] = uk ? [uk[3], uk[2], uk[1]] : /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/.exec(s)?.slice(1) || [];
+  if (!y) return null;
+  const iso = [y, m?.padStart(2, '0'), d?.padStart(2, '0')].filter(Boolean).join('-');
+  const date = new Date(iso);
+  // startsWith: JavaScript turns 31 February into 3 March.
+  return y >= '1900' && iso <= today && !Number.isNaN(+date) && date.toISOString().startsWith(iso) ? iso : null;
+}
+
 const load = (store) => store.get(KEY, { next: 1, items: [] });
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
@@ -35,6 +50,22 @@ function clean(body, kind, config, fail) {
     if (!out.title) fail(400, 'Title is required');
   }
   if ('authors' in body) out.authors = str(body.authors, 200);
+  if ('owner' in body) out.owner = str(body.owner, 60);
+  if ('notes' in body) {
+    out.notes = String(body.notes ?? '').trim();
+    if (out.notes.length > 5000) fail(400, 'Notes can be up to 5000 characters');
+  }
+  if ('reads' in body) {
+    if (!Array.isArray(body.reads) || body.reads.length > 200) fail(400, 'reads must be a list of up to 200');
+    const today = dayKey(new Date(), config.timezone);
+    out.reads = body.reads.map((r) => {
+      const by = str(r?.by, 60);
+      if (!by) fail(400, 'Say who read it');
+      const on = readDate(r.on, today);
+      if (on === null) fail(400, `"${str(r.on, 20)}" is not a past date. Use 25/12/2019, 12/2019 or 2019, or leave it blank`);
+      return { by, on };
+    });
+  }
   if (kind === 'physical') {
     if ('room' in body) out.room = body.room ? resolveRoom(config, str(body.room, 60)) : null;
     if ('shelf' in body) out.shelf = str(body.shelf, 60);
