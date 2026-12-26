@@ -1,6 +1,6 @@
 # Family Homepage
 
-A self-hosted dashboard for the house: clock, weather, calendars, who's home, chores, shopping and to-do lists, meal plan, message board, bin days, an interactive plan and 3D model of the house with smart-device controls and scenes, and server/Docker stats. It runs on its own (no Home Assistant), every screen updates live, and you can add any widget or device connection you like.
+A self-hosted dashboard for the house: clock, weather, calendars, who's home, chores, shopping and to-do lists, meal plan, book inventory with printable stickers, message board, bin days, an interactive plan and 3D model of the house with smart-device controls and scenes, and server/Docker stats. It runs on its own (no Home Assistant), every screen updates live, and you can add any widget or device connection you like.
 
 ![Home page on a landscape tablet](docs/home.png)
 
@@ -56,6 +56,7 @@ Each page is a 12-column grid that is 8 rows tall on a landscape tablet. Every w
 | `list` | `list` (any id: `shopping`, `todo`, `packing`…), `placeholder` |
 | `meals` | `days`, `from` (`today` or `week`) |
 | `note` | `note` (id), a shared message board |
+| `books` | `label` of `{ w, h, code }`, `url`. See [Books](#books). |
 | `house` | `floors` of `{ name, plan }`, `model` of `{ obj, mtl, camera }`, `view`. See [The house](#the-house). |
 | `devices` | `room`, `types`. Device controls grouped by room. |
 | `scenes` | `scenes` (ids to show). Big scene buttons, plus All off. |
@@ -63,6 +64,30 @@ Each page is a 12-column grid that is 8 rows tall on a landscape tablet. Every w
 | `links` | `items` of `{ name, url, icon }` |
 | `iframe` | `url`, `refresh` (seconds) |
 | `bins` | `bins` of `{ name, color, next, every }`. This is the example custom widget in `config/widgets/bins.js`. |
+
+## Books
+
+An inventory of your physical books, ebooks and audiobooks. The defaults include a Books page. If you already have a `config/homepage.yaml`, add this under `pages:`:
+
+```yaml
+  - title: Books
+    icon: 📚
+    widgets:
+      - { type: books, title: Books, w: 12, h: 8, label: { w: 50, h: 30, code: both } }
+```
+
+**Adding books.** Pick the room and shelf, tap the search box, and scan the barcode on the back of each book with a USB or Bluetooth scanner (one that types the number and presses Enter). Title, author and cover come from [Open Library](https://openlibrary.org), which is sent only the ISBN. You can keep scanning while it looks them up. If it doesn't know a book, or you already own it, a note appears above the list for you to deal with later. **+** adds a book by hand.
+
+**IDs.** Each copy gets a permanent ID: `BK-0001` for physical books, `EB-` for ebooks, `AB-` for audiobooks. A deleted book's number is never reused. Digital books have a link (to Calibre-Web, for example) instead of a shelf.
+
+**Stickers.** 🏷️ opens a sheet with one sticker for every physical book that doesn't have one. Print it at 100% scale with no margins on your label printer, then press *They printed fine*. To reprint one, open the book and choose *Sticker*. Each sticker has:
+
+- a QR code that opens the book on a phone
+- a Code 128 barcode of the ID, for the handheld scanner. Scan it into the search box to open the book.
+
+Set `label:` to your sticker size in mm. On small stickers use `code: qr` or `code: barcode`. The page warns you if the codes would be too fine to scan. The QR code holds the address you opened the homepage at, so print from the address phones will use, or set `url: http://192.168.86.27:9090` on the widget. If your printer only works from its own app, download the CSV with **⤓** and import that.
+
+**Lending.** Open a book and fill in *Lent to*. The *Lent out* filter shows what is out and to whom.
 
 ## The house
 
@@ -189,7 +214,7 @@ The `ctx` helpers:
 | `h(tag, attrs, ...children)` | Builds elements. Text is always escaped. |
 | `api(path, { method, body })` | Calls the server and returns JSON. |
 | `every(ms, fn)` | Repeats `fn` while the page is shown. |
-| `on(topic, fn)` | Runs `fn` when another screen changes `lists`, `chores`, `people`, `meals` or `notes`. |
+| `on(topic, fn)` | Runs `fn` when another screen changes `lists`, `books`, `chores`, `people`, `meals` or `notes`. |
 | `action(label, fn)` | Adds a button to the card header. |
 | `dialog({ title, body, actions })` | Opens a pop-up. |
 | `fmt` | `time`, `date`, `dayKey`, `dayLabel`, `since`, `bytes`, `duration` in the house's timezone. |
@@ -213,7 +238,7 @@ Only `title`, `locale`, `timezone`, `theme`, `idle_return`, `people`, `rooms` an
 
 ## Data and backups
 
-Lists, chores, meals, notes, who's home and virtual device states are saved in `data/db.json`. Back up `config/` and `data/`.
+Lists, books, chores, meals, notes, who's home and virtual device states are saved in `data/db.json`. Back up `config/` and `data/`.
 
 ## Security
 

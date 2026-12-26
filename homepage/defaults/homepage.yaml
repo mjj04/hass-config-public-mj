@@ -183,6 +183,12 @@ pages:
           - { name: Recycling, color: '#2563eb', next: '2026-10-21', every: 14 }
           - { name: Garden waste, color: '#16a34a', next: '2026-10-21', every: 14 }
 
+  - title: Books
+    icon: 📚
+    widgets:
+      # label: your sticker size in mm. code: both, qr or barcode.
+      - { type: books, title: Books, w: 12, h: 8, label: { w: 50, h: 30, code: both } }
+
   - title: House
     icon: 🏡
     widgets:
