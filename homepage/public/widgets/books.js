@@ -39,6 +39,44 @@ function stickerId(text) {
 
 const looksLikeIsbn = (text) => /^(\d{9}[\dX]|97[89]\d{10}(\d{2}|\d{5})?)$/i.test(text.replace(/[\s-]/g, ''));
 
+let zxing;
+async function loadZxing() {
+  const lib = await import('/vendor/zxing-wasm/dist/es/reader/index.js');
+  // Without this it would download the .wasm from a public CDN.
+  lib.prepareZXingModule({ overrides: { locateFile: (name) => `/vendor/zxing-wasm/dist/reader/${name}` } });
+  return lib;
+}
+
+// The ISBN barcodes in a photo, read on this device. Works on a plain http
+// page, where browsers don't allow live video from the camera.
+async function isbnsInPhoto(file) {
+  zxing ??= await loadZxing();
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 2400 / Math.max(image.width, image.height)); // phone photos are far bigger than needed
+  const w = image.width * scale;
+  const ht = image.height * scale;
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  try {
+    // It reads along straight lines, so a tilted barcode needs the photo turned.
+    for (const degrees of [0, -15, 15, -30, 30, 45]) {
+      const a = degrees * Math.PI / 180;
+      const [cos, sin] = [Math.cos(a), Math.abs(Math.sin(a))];
+      canvas.width = Math.ceil(w * cos + ht * sin);
+      canvas.height = Math.ceil(ht * cos + w * sin);
+      g.translate(canvas.width / 2, canvas.height / 2);
+      g.rotate(a);
+      g.drawImage(image, -w / 2, -ht / 2, w, ht);
+      const found = await zxing.readBarcodes(g.getImageData(0, 0, canvas.width, canvas.height), { formats: ['EAN13'] });
+      const isbns = found.filter((b) => b.isValid).map((b) => b.text).filter(looksLikeIsbn);
+      if (isbns.length) return [...new Set(isbns)];
+    }
+    return [];
+  } finally {
+    image.close();
+  }
+}
+
 const csvCell = (v) => {
   const s = String(v ?? '');
   return `"${(/^[=+@-]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; // the ' stops Excel running it as a formula
@@ -59,6 +97,7 @@ export default function books(el, opts, ctx) {
     .books-read { display: flex; gap: 8px; margin-top: 6px; }
     .books-read .field { flex: 1 1 0; min-width: 0; }
     .books-notice { background: var(--chip); border-radius: 12px; padding: 6px 12px; margin-bottom: 6px; flex-wrap: wrap; }
+    .books-notice .label { flex: 1 1 200px; }
   `));
 
   const scan = h('input', { class: 'field scan', type: 'search', placeholder: 'Scan a book or sticker, or search…', 'aria-label': 'Scan or search', autocomplete: 'off', enterkeyhint: 'go', onInput: draw });
@@ -81,6 +120,9 @@ export default function books(el, opts, ctx) {
     h('form', { class: 'books-bar', onSubmit: submit }, scan, kind, owner, room, shelf, filter,
       h('button', { type: 'submit', hidden: true })), // without one, Enter does nothing in a form with two text boxes
     names, notices, rows);
+  const photo = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onChange: addPhoto });
+  el.append(photo);
+  ctx.action('📷', () => photo.click(), 'Add a book from a photo of its barcode');
   ctx.action('+', () => edit({ ...target }), 'Add a book by hand');
   ctx.action('🏷️', () => {
     if (all.some(needsSticker)) openLabels();
@@ -97,6 +139,22 @@ export default function books(el, opts, ctx) {
     draw();
     if (!id) return add({ ...target, isbn: text });
     openId(id);
+  }
+
+  async function addPhoto() {
+    const [file] = photo.files;
+    if (!file) return;
+    toast('Reading the barcode…');
+    try {
+      const isbns = await isbnsInPhoto(file);
+      if (!isbns.length) notice('No ISBN barcode found in that photo. Fill most of the picture with the barcode, in good light.', 'Try again', () => photo.click());
+      for (const isbn of isbns) await add({ ...target, isbn });
+    } catch (err) {
+      console.error(err);
+      notice(`Could not read that photo (${err.message}).`);
+    } finally {
+      photo.value = ''; // so the same photo can be picked again
+    }
   }
 
   function openId(id) {
