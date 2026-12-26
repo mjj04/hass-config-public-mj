@@ -94,7 +94,9 @@ function dialog({ title, body, actions = [{ label: 'Close' }] }) {
         try {
           if ((await a.onClick?.()) !== false) dlg.close();
         } catch (err) {
-          alert(err.message);
+          // Not alert(): browsers block it when the page is embedded in Home Assistant.
+          dlg.querySelector('.card-error')?.remove();
+          dlg.querySelector('.dialog-actions').before(h('p', { class: 'card-error', role: 'alert' }, err.message));
         }
       },
     }, a.label))));

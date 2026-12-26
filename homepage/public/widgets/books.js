@@ -63,7 +63,8 @@ export default function books(el, opts, ctx) {
   const notices = h('div', { role: 'status' });
   const rows = h('div');
   el.append(
-    h('form', { class: 'books-bar', onSubmit: submit }, scan, kind, room, shelf, filter),
+    h('form', { class: 'books-bar', onSubmit: submit }, scan, kind, room, shelf, filter,
+      h('button', { type: 'submit', hidden: true })), // without one, Enter does nothing in a form with two text boxes
     notices, rows);
   ctx.action('+', () => edit({ ...target }), 'Add a book by hand');
   ctx.action('🏷️', () => {
@@ -134,11 +135,7 @@ export default function books(el, opts, ctx) {
       title: isNew ? 'Add a book' : book.id,
       body: form,
       actions: [
-        !isNew && { label: 'Delete', danger: true, onClick: async () => {
-          if (!confirm(`Delete ${book.id}, ${book.title}? Its number won't be used again.`)) return false;
-          await api(`/api/books/${book.id}`, { method: 'DELETE' });
-          load();
-        } },
+        !isNew && { label: 'Delete', danger: true, onClick: () => { askDelete(book, dlg); return false; } },
         !isNew && physical && { label: 'Sticker', onClick: () => openLabels(book.id) },
         { label: 'Cancel' },
         { label: isNew ? 'Add' : 'Save', primary: true, onClick: async () => {
@@ -151,6 +148,18 @@ export default function books(el, opts, ctx) {
       ].filter(Boolean),
     });
     dlg.addEventListener('close', () => { if (fine) scan.focus(); });
+  }
+
+  function askDelete(book, parent) {
+    ctx.dialog({
+      title: `Delete ${book.id}?`,
+      body: h('p', {}, `${book.title} will be removed. Its number won't be used again.`),
+      actions: [{ label: 'Cancel' }, { label: 'Delete', danger: true, onClick: async () => {
+        await api(`/api/books/${book.id}`, { method: 'DELETE' });
+        parent.close();
+        load();
+      } }],
+    });
   }
 
   function openLabels(id) {
