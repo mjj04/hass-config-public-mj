@@ -93,7 +93,7 @@ async function readBody(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 256 * 1024) throw new HttpError(413, 'Body too large');
+    if (size > 1024 * 1024) throw new HttpError(413, 'Body too large');
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
@@ -172,6 +172,8 @@ async function serveStatic(res, pathname) {
     const [, name, rel] = /^\/vendor\/([^/]+)\/(.*)$/.exec(pathname) || [];
     if (!Object.hasOwn(VENDOR, name) || !VENDOR[name].test(rel)) return notFound(res);
     candidates.push(within(path.join(ROOT, 'node_modules', name), rel));
+  } else if (pathname.startsWith('/photos/')) {
+    candidates.push(within(path.join(DATA_DIR, 'photos'), pathname.slice('/photos/'.length)));
   } else if (pathname.startsWith('/assets/')) {
     candidates.push(within(path.join(CONFIG_DIR, 'assets'), pathname.slice('/assets/'.length)));
   } else {

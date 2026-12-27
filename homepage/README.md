@@ -1,6 +1,6 @@
 # Family Homepage
 
-A self-hosted dashboard for the house: clock, weather, calendars, who's home, chores, shopping and to-do lists, meal plan, book inventory with printable stickers, message board, bin days, an interactive plan and 3D model of the house with smart-device controls and scenes, and server/Docker stats. It runs on its own (no Home Assistant), every screen updates live, and you can add any widget or device connection you like.
+A self-hosted dashboard for the house: clock, weather, calendars, who's home, chores, shopping and to-do lists, meal plan, book inventory with printable stickers, board game scoreboard, ideas board, message board, bin days, an interactive plan and 3D model of the house with smart-device controls and scenes, and server/Docker stats. It runs on its own (no Home Assistant), every screen updates live, and you can add any widget or device connection you like.
 
 ![Home page on a landscape tablet](docs/home.png)
 
@@ -57,6 +57,8 @@ Each page is a 12-column grid that is 8 rows tall on a landscape tablet. Every w
 | `meals` | `days`, `from` (`today` or `week`) |
 | `note` | `note` (id), a shared message board |
 | `books` | `label` of `{ w, h, code }`, `url`. See [Books](#books). |
+| `games` | Game collection, play log and scoreboard. See [Games](#games). |
+| `ideas` | `limit`, `stale`. See [Ideas](#ideas). |
 | `house` | `floors` of `{ name, plan }`, `model` of `{ obj, mtl, camera }`, `view`. See [The house](#the-house). |
 | `devices` | `room`, `types`. Device controls grouped by room. |
 | `scenes` | `scenes` (ids to show). Big scene buttons, plus All off. |
@@ -90,6 +92,16 @@ An inventory of your physical books, ebooks and audiobooks. The defaults include
 Set `label:` to your sticker size in mm. On small stickers use `code: qr` or `code: barcode`. The page warns you if the codes would be too fine to scan. The QR code holds the address you opened the homepage at, so print from the address phones will use, or set `url: http://192.168.86.27:9090` on the widget. If your printer only works from its own app, download the CSV with **⤓** and import that.
 
 **Lending.** Open a book and fill in *Lent to*. The *Lent out* filter shows what is out and to whom.
+
+## Games
+
+**+** adds a game with a photo. **We played…** records the day, who played and who won: pick nobody for a draw, or everyone if you won together. The scoreboard ranks people by wins, for all time, this year or this month, and for every game or just one. Names come from `people:` and from games already recorded. Deleting a game also deletes its plays.
+
+## Ideas
+
+A board for getting projects finished. Jot ideas in the box at the top. Starting one asks for at least one small step and, if you like, a line saying what finished looks like. Tick steps off as you go. When everything is ticked it asks if it's finished, and finished projects are kept with a photo.
+
+`limit` (default 2) is how many projects can be on the go before it suggests finishing or parking one first. You can start another anyway. `stale` (default 14) is how many days without progress before a project gets a nudge.
 
 ## The house
 
@@ -216,7 +228,7 @@ The `ctx` helpers:
 | `h(tag, attrs, ...children)` | Builds elements. Text is always escaped. |
 | `api(path, { method, body })` | Calls the server and returns JSON. |
 | `every(ms, fn)` | Repeats `fn` while the page is shown. |
-| `on(topic, fn)` | Runs `fn` when another screen changes `lists`, `books`, `chores`, `people`, `meals` or `notes`. |
+| `on(topic, fn)` | Runs `fn` when another screen changes `lists`, `books`, `games`, `ideas`, `chores`, `people`, `meals` or `notes`. |
 | `action(label, fn)` | Adds a button to the card header. |
 | `dialog({ title, body, actions })` | Opens a pop-up. |
 | `fmt` | `time`, `date`, `dayKey`, `dayLabel`, `since`, `bytes`, `duration` in the house's timezone. |
@@ -240,7 +252,7 @@ Only `title`, `locale`, `timezone`, `theme`, `idle_return`, `people`, `rooms` an
 
 ## Data and backups
 
-Lists, books, chores, meals, notes, who's home and virtual device states are saved in `data/db.json`. Back up `config/` and `data/`.
+Lists, books, games, ideas, chores, meals, notes, who's home and virtual device states are saved in `data/db.json`, and game and project photos in `data/photos/`. Back up `config/` and `data/`.
 
 ## Security
 
