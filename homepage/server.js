@@ -93,7 +93,7 @@ async function readBody(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 256 * 1024) throw new HttpError(413, 'Body too large');
+    if (size > 1024 * 1024) throw new HttpError(413, 'Body too large');
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
@@ -144,11 +144,15 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
   '.gif': 'image/gif', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
-  '.woff2': 'font/woff2', '.obj': 'text/plain; charset=utf-8', '.mtl': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.obj': 'text/plain; charset=utf-8', '.mtl': 'text/plain; charset=utf-8',
 };
 
-// three.js for the 3D house, served from node_modules.
-const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
+// Browser libraries served from node_modules, and which of their files:
+// three.js for the 3D house, zxing-wasm to read barcodes in photos.
+const VENDOR = {
+  three: /^(build|examples\/jsm)\//,
+  'zxing-wasm': /^dist\/(es\/(reader\/|share\.js$)|reader\/)/,
+};
 
 // Resolves a URL path inside a base folder, refusing anything that
 // escapes it.
@@ -164,10 +168,12 @@ async function serveStatic(res, pathname) {
     // Your own widgets in config/widgets win over the built-in ones.
     candidates.push(within(path.join(CONFIG_DIR, 'widgets'), pathname.slice('/widgets/'.length)));
   }
-  if (pathname.startsWith('/vendor/three/')) {
-    const rel = pathname.slice('/vendor/three/'.length);
-    if (!/^(build|examples\/jsm)\//.test(rel)) return notFound(res);
-    candidates.push(within(THREE_DIR, rel));
+  if (pathname.startsWith('/vendor/')) {
+    const [, name, rel] = /^\/vendor\/([^/]+)\/(.*)$/.exec(pathname) || [];
+    if (!Object.hasOwn(VENDOR, name) || !VENDOR[name].test(rel)) return notFound(res);
+    candidates.push(within(path.join(ROOT, 'node_modules', name), rel));
+  } else if (pathname.startsWith('/photos/')) {
+    candidates.push(within(path.join(DATA_DIR, 'photos'), pathname.slice('/photos/'.length)));
   } else if (pathname.startsWith('/assets/')) {
     candidates.push(within(path.join(CONFIG_DIR, 'assets'), pathname.slice('/assets/'.length)));
   } else {

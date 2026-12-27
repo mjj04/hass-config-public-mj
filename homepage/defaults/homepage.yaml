@@ -183,6 +183,24 @@ pages:
           - { name: Recycling, color: '#2563eb', next: '2026-10-21', every: 14 }
           - { name: Garden waste, color: '#16a34a', next: '2026-10-21', every: 14 }
 
+  - title: Books
+    icon: 📚
+    widgets:
+      # label: your sticker size in mm. code: both, qr or barcode.
+      - { type: books, title: Books, w: 12, h: 8, label: { w: 50, h: 30, code: both } }
+
+  - title: Games
+    icon: 🎲
+    widgets:
+      - { type: games, title: Games, w: 12, h: 8 }
+
+  - title: Ideas
+    icon: 💡
+    widgets:
+      # limit: projects on the go before it asks you to finish one first.
+      # stale: days without progress before it nudges you.
+      - { type: ideas, title: Ideas, w: 12, h: 8, limit: 2, stale: 14 }
+
   - title: House
     icon: 🏡
     widgets:

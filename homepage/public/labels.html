@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book stickers</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #eef0f4; color: #1b2130; }
+  header { padding: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; font: inherit; font-weight: 600; background: #3366e6; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  #labels { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 16px 16px; }
+  .label { box-sizing: border-box; width: var(--w); height: var(--h); padding: 2mm; background: #fff; color: #000; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 1mm; }
+  .top { display: flex; gap: 2mm; min-height: 0; flex: 1; align-items: center; }
+  .text { min-width: 0; flex: 1; font-size: 2.6mm; line-height: 1.2; }
+  .id { font-size: 4mm; font-weight: 700; white-space: nowrap; }
+  .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  svg { display: block; flex: none; }
+  .bars svg { margin: 0 auto; }
+  @media print {
+    header { display: none; }
+    body { background: none; }
+    #labels { display: block; padding: 0; }
+    .label { break-after: page; break-inside: avoid; }
+    .label:last-child { break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button id="print" type="button" disabled>Print</button>
+  <button id="done" type="button" disabled>They printed fine, mark as stickered</button>
+  <span id="status" role="status">Loading…</span>
+</header>
+<div id="labels"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const mm = (name, fallback) => Math.min(200, Math.max(10, Number(q.get(name)) || fallback));
+const W = mm('w', 50), H = mm('h', 30);
+const code = ['qr', 'barcode'].includes(q.get('code')) ? q.get('code') : 'both';
+const status = document.getElementById('status');
+const print = document.getElementById('print');
+const done = document.getElementById('done');
+
+document.documentElement.style.setProperty('--w', `${W}mm`);
+document.documentElement.style.setProperty('--h', `${H}mm`);
+const page = document.createElement('style');
+page.textContent = `@page { size: ${W}mm ${H}mm; margin: 0; }`;
+document.head.append(page);
+
+const div = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text ?? '' });
+
+// Draw each bar a whole number of printer dots wide (0.125 mm is one dot at
+// 203 dpi), or thermal printers blur the edges and scanners struggle.
+function codeSvg(markup, unitsPerBar, maxWidth, height) {
+  const svg = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+  const { width, height: vh } = svg.viewBox.baseVal;
+  const bars = width / unitsPerBar;
+  const dots = Math.min(4, Math.floor(maxWidth / bars / 0.125));
+  if (dots < 2) status.dataset.small = 'yes';
+  const size = bars * Math.max(1, dots) * 0.125;
+  svg.setAttribute('width', `${size}mm`);
+  svg.setAttribute('height', `${height ?? size * vh / width}mm`);
+  if (height) svg.setAttribute('preserveAspectRatio', 'none');
+  return document.importNode(svg, true);
+}
+
+try {
+  const params = new URLSearchParams({ base: q.get('base') || location.origin });
+  if (q.get('ids')) params.set('ids', q.get('ids'));
+  const res = await fetch(`/api/books/labels?${params}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  const barH = code === 'both' ? Math.max(5, H * 0.22) : H * 0.4;
+  const qrMax = Math.min(H - 4 - (code === 'both' ? barH + 1 : 0), W * 0.45);
+
+  document.getElementById('labels').append(...data.labels.map((b) => {
+    const label = div('label');
+    const top = div('top');
+    const text = div('text');
+    text.append(div('id', b.id), div('title', b.title));
+    if (code !== 'barcode') top.append(codeSvg(b.qr, 2, qrMax));
+    top.append(text);
+    label.append(top);
+    if (code !== 'qr') {
+      const bars = div('bars');
+      bars.append(codeSvg(b.barcode, 1, W - 6, barH));
+      label.append(bars);
+    }
+    return label;
+  }));
+  const n = data.labels.length;
+  status.textContent = `${n} sticker${n === 1 ? '' : 's'}, ${W} × ${H} mm. Print at 100% with no margins.`
+    + (status.dataset.small ? ' The codes may be too fine to scan at this size: use one code, or bigger stickers.' : '');
+  print.disabled = done.disabled = !n;
+  print.onclick = () => window.print();
+  done.onclick = async () => {
+    const r = await fetch('/api/books/stickered', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: data.labels.map((b) => b.id) }),
+    }).catch(() => null);
+    status.textContent = r?.ok ? 'Marked. You can close this tab.' : 'Could not save that, try again.';
+    done.disabled = !!r?.ok;
+  };
+} catch (err) {
+  status.textContent = err.message;
+}
+</script>
+</body>
+</html>

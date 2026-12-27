@@ -28,6 +28,7 @@ export async function createStore(dir) {
   };
 
   return {
+    dir,
     get(key, fallback) {
       return key in data ? data[key] : structuredClone(fallback);
     },
